@@ -1,6 +1,6 @@
 import React from 'react';
 import CockLogo from './CockLogo';
-import { Mail, Phone, MapPin, ShieldCheck, ArrowUp } from 'lucide-react';
+import { Mail, Phone, MapPin, ArrowUp } from 'lucide-react';
 
 export default function Footer({ onNavigate }) {
   const scrollToTop = () => {
@@ -12,13 +12,13 @@ export default function Footer({ onNavigate }) {
       <div className="container">
         {/* Main Footer Grid */}
         <div className="footer-grid-pro">
-          {/* Brand & Mission Column */}
+          {/* Brand Column */}
           <div className="footer-brand-pro">
             <button
               onClick={() => { onNavigate('home'); scrollToTop(); }}
               className="brand-logo-ref footer-cock-logo"
             >
-              <CockLogo size={36} />
+              <CockLogo size={26} />
               <span className="brand-text-ref">kuku<span>link</span></span>
             </button>
 
@@ -27,71 +27,52 @@ export default function Footer({ onNavigate }) {
             </p>
 
             <p className="footer-mission-pro">
-              KukuLink is a digital agricultural platform engineered to advance poultry farming productivity, flock biosecurity, and direct trade. We empower smallholders and commercial producers with accessible farm records, vet-calibrated feeding and vaccination protocols, and direct connections to certified feed millers and bulk buyers.
+              Empowering poultry farmers with record tracking, biosecurity protocols, and direct trade.
             </p>
-
-            <div className="footer-badge-pro">
-              <ShieldCheck size={16} className="text-primary" />
-              <span>Certified Agri-Tech & Veterinary Compliance</span>
-            </div>
           </div>
 
           {/* Quick Platform Pages */}
           <div className="footer-nav-col">
-            <h4 className="footer-heading-pro">Platform Navigation</h4>
+            <h4 className="footer-heading-pro">Quick Links</h4>
             <ul className="footer-pro-links">
-              <li><button onClick={() => { onNavigate('home'); scrollToTop(); }}>Home Introduction</button></li>
-              <li><button onClick={() => { onNavigate('about'); scrollToTop(); }}>About KukuLink</button></li>
-              <li><button onClick={() => { onNavigate('breeds'); scrollToTop(); }}>Poultry Breeds Directory</button></li>
-              <li><button onClick={() => { onNavigate('services'); scrollToTop(); }}>Services & Farm Management</button></li>
-              <li><button onClick={() => { onNavigate('market'); scrollToTop(); }}>Agri-Marketplace</button></li>
-              <li><button onClick={() => { onNavigate('contact'); scrollToTop(); }}>Extension Support Desk</button></li>
-              <li><button onClick={() => { onNavigate('register', 'signup'); scrollToTop(); }}>Create Free Account</button></li>
+              <li><button onClick={() => { onNavigate('home'); scrollToTop(); }}>Home</button></li>
+              <li><button onClick={() => { onNavigate('breeds'); scrollToTop(); }}>Breeds</button></li>
+              <li><button onClick={() => { onNavigate('services'); scrollToTop(); }}>Services</button></li>
+              <li><button onClick={() => { onNavigate('market'); scrollToTop(); }}>Marketplace</button></li>
+              <li><button onClick={() => { onNavigate('about'); scrollToTop(); }}>About</button></li>
+              <li><button onClick={() => { onNavigate('contact'); scrollToTop(); }}>Contact</button></li>
             </ul>
           </div>
 
-          {/* Professional Contact & Agricultural Desk */}
+          {/* Contact Column */}
           <div className="footer-contact-col">
-            <h4 className="footer-heading-pro">Agricultural Desk</h4>
+            <h4 className="footer-heading-pro">Contact</h4>
             <div className="footer-pro-item">
-              <Mail size={16} className="text-primary" />
+              <Mail size={15} className="text-primary" />
               <span>support@kukulink.com</span>
             </div>
             <div className="footer-pro-item">
-              <Phone size={16} className="text-primary" />
-              <span>+254 (0) 700 000 000 / Inquiries Hotline</span>
+              <Phone size={15} className="text-primary" />
+              <span>+254 700 000 000</span>
             </div>
             <div className="footer-pro-item">
-              <MapPin size={16} className="text-primary" />
-              <span>Regional Agribusiness Hubs & Extension Desks</span>
-            </div>
-            <div className="footer-hours-note">
-              <span>Operational: Monday – Saturday (8:00 AM – 6:00 PM)</span>
+              <MapPin size={15} className="text-primary" />
+              <span>Nairobi, Kenya</span>
             </div>
           </div>
-        </div>
-
-        {/* Professional Veterinary Advisory Note */}
-        <div className="footer-advisory-pro">
-          <strong>Veterinary & Biosecurity Commitment:</strong>
-          <p>
-            All flock health guidelines, vaccination intervals (Marek’s, Gumboro, Newcastle, Fowl Pox), and feed conversion metrics published on KukuLink adhere to professional veterinary health and regulatory standards. For acute flock symptoms or mortality outbreaks, consult a licensed animal health officer immediately.
-          </p>
         </div>
 
         {/* Bottom Bar */}
         <div className="footer-bottom-pro">
           <p className="copyright-pro">
-            © 2026 KukuLink Agribusiness Technologies. All rights reserved.
+            © 2026 KukuLink Agribusiness. All rights reserved.
           </p>
           <div className="footer-bottom-right">
             <span>Privacy Policy</span>
             <span>•</span>
             <span>Terms of Service</span>
-            <span>•</span>
-            <span>Biosecurity Standards</span>
             <button onClick={scrollToTop} className="back-to-top-pro" title="Back to top">
-              <ArrowUp size={16} />
+              <ArrowUp size={15} />
             </button>
           </div>
         </div>
