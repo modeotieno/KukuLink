@@ -41,7 +41,7 @@ export default function Hero({ onNavigate }) {
 
           <h1 className="hero-fullscreen-title">Smart Poultry Farming for a Better Future</h1>
           <p className="hero-fullscreen-subtitle">
-            KukuLink connects poultry farmers, traders, and veterinary professionals with precision technology and trusted market access to scale productivity, reduce flock mortality, and secure sustainable profits across all 47 counties.
+            KukuLink connects poultry farmers, traders, and veterinary professionals with precision technology and trusted market access to scale productivity, reduce flock mortality, and secure sustainable profits across Kisumu County.
           </p>
 
           {/* Action Button */}

@@ -49,3 +49,4 @@ func (h *BreedHandler) GetBreedByID(w http.ResponseWriter, r *http.Request) {
 
 	RespondSuccess(w, "Breed retrieved", breed)
 }
+

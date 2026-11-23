@@ -62,3 +62,4 @@ func (h *InquiryHandler) GetInquiries(w http.ResponseWriter, r *http.Request) {
 	inquiries := h.Store.GetInquiries()
 	RespondSuccess(w, "Inquiries retrieved", inquiries)
 }
+

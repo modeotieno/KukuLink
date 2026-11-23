@@ -23,7 +23,7 @@ export default function RegisterPage({ initialTab = 'signup', initialRole = 'far
   const [signUpData, setSignUpData] = useState({
     fullName: '',
     phone: '',
-    region: 'Nairobi County',
+    region: 'Kisumu Central, Kisumu',
     flockSize: '51 - 500 birds',
     poultryType: 'Free-Range Heritage',
     businessName: '',
@@ -179,15 +179,15 @@ export default function RegisterPage({ initialTab = 'signup', initialRole = 'far
 
                         <div className="form-row-2">
                           <div className="form-group">
-                            <label className="input-label">County (All 47 Counties)</label>
+                            <label className="input-label">Sub-County (Kisumu Pilot)</label>
                             <select
                               value={signUpData.region}
                               onChange={(e) => setSignUpData({ ...signUpData, region: e.target.value })}
                               className="form-input"
                             >
-                              <optgroup label="Kenyan Counties">
+                              <optgroup label="Kisumu County Sub-Counties">
                                 {KENYA_COUNTIES.map((c) => (
-                                  <option key={c} value={`${c} County`}>{c} County</option>
+                                  <option key={c} value={`${c}, Kisumu`}>{c} Sub-County</option>
                                 ))}
                               </optgroup>
                               <optgroup label="Regional / International">

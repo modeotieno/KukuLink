@@ -170,3 +170,4 @@ func TestContactAndInquiries(t *testing.T) {
 		t.Errorf("Expected 201 for inquiry, got %d", w.Code)
 	}
 }
+

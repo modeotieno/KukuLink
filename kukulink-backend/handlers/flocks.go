@@ -99,3 +99,4 @@ func (h *FlockHandler) GetDailyLogs(w http.ResponseWriter, r *http.Request) {
 	logs := h.Store.GetDailyLogs(flockID)
 	RespondSuccess(w, "Daily logs retrieved", logs)
 }
+

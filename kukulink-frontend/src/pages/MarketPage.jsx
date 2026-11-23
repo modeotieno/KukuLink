@@ -40,9 +40,9 @@ export default function MarketPage({ onSelectProduct, onNavigate }) {
       <div className="market-top-search-banner">
         <div className="container">
           <div className="top-search-headline">
-            <span className="market-tag-pill">Direct Agricultural Marketplace</span>
+            <span className="market-tag-pill">Direct Agricultural Marketplace (Kisumu Pilot)</span>
             <h1 className="market-heading-top">Poultry Medicines, Eggs, Chicks & Equipment Marketplace</h1>
-            <p className="market-sub-top">Direct trade connecting farmers across all 47 counties with fresh table & hatching eggs (KES 490/crate), licensed veterinary pharmaceuticals, and hatcheries.</p>
+            <p className="market-sub-top">Direct trade connecting farmers across Kisumu County with fresh table & hatching eggs (KES 490/crate), licensed veterinary pharmaceuticals, and hatcheries.</p>
           </div>
 
           <div className="market-search-bar-top">
@@ -89,9 +89,9 @@ export default function MarketPage({ onSelectProduct, onNavigate }) {
                 onChange={(e) => setSelectedRegion(e.target.value)}
                 className="county-select"
               >
-                <option value="all">All 47 Counties</option>
+                <option value="all">All Kisumu Sub-Counties</option>
                 {KENYA_COUNTIES.map((c) => (
-                  <option key={c} value={c}>{c} County</option>
+                  <option key={c} value={c}>{c} Sub-County</option>
                 ))}
               </select>
             </div>
@@ -115,7 +115,7 @@ export default function MarketPage({ onSelectProduct, onNavigate }) {
               <span className="spotlight-sub-tag">Vetted Producers, Hatcheries & Agrovets</span>
               <h2 className="spotlight-title">Source Certified Medicines, Day-Old Chicks & Fresh Eggs Directly</h2>
               <p className="spotlight-desc">
-                Every producer, veterinary pharmacy, and hatchery on KukuLink is verified. Buy farm-fresh table eggs at KES 490 per crate, licensed veterinary pharmaceuticals, and vaccinated Day-Old Chicks with fair prices and direct delivery across all 47 counties.
+                Every producer, veterinary pharmacy, and hatchery on KukuLink is verified. Buy farm-fresh table eggs at KES 490 per crate, licensed veterinary pharmaceuticals, and vaccinated Day-Old Chicks with fair prices and direct delivery across Kisumu County.
               </p>
               <div className="spotlight-badges-row">
                 <span className="quality-pill">✓ Fixed KES 490 / Crate for Fresh Eggs</span>

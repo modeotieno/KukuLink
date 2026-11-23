@@ -7,7 +7,7 @@ export default function ContactPage() {
     name: '',
     phone: '',
     email: '',
-    region: 'Kisumu County',
+    region: 'Kisumu Central, Kisumu',
     role: 'Farmer',
     message: ''
   });
@@ -74,9 +74,9 @@ export default function ContactPage() {
                     <MapPin size={22} className="text-primary" />
                   </div>
                   <div>
-                    <strong>Agricultural Extension Desks (All 47 Counties)</strong>
-                    <p>Field hubs in Kisumu, Siaya, Nairobi, Nakuru, Uasin Gishu, Kiambu, Mombasa, Kakamega & nationwide</p>
-                    <span className="point-sub">Supporting farmers and agrovets across all 47 counties</span>
+                    <strong>Agricultural Extension Desks (Kisumu County Pilot)</strong>
+                    <p>Field hubs in Kisumu Central (CBD & Kondele), Kisumu West (Otonglo), Kisumu East (Kibos), Nyando (Ahero), Muhoroni, Nyakach & Seme</p>
+                    <span className="point-sub">Dedicated support for poultry farmers and agrovets across Kisumu County</span>
                   </div>
                 </div>
               </div>
@@ -124,14 +124,14 @@ export default function ContactPage() {
                       </div>
 
                       <div className="form-group">
-                        <label className="input-label">County (All 47 Counties)</label>
+                        <label className="input-label">Sub-County (Kisumu Pilot)</label>
                         <select
                           value={formData.region}
                           onChange={(e) => setFormData({ ...formData, region: e.target.value })}
                           className="form-input"
                         >
                           {KENYA_COUNTIES.map((c) => (
-                            <option key={c} value={`${c} County`}>{c} County</option>
+                            <option key={c} value={`${c}, Kisumu`}>{c} Sub-County</option>
                           ))}
                         </select>
                       </div>

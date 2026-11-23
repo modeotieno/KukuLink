@@ -66,3 +66,4 @@ func (h *ContactHandler) GetContacts(w http.ResponseWriter, r *http.Request) {
 	contacts := h.Store.GetContacts()
 	RespondSuccess(w, "Contact messages retrieved", contacts)
 }
+

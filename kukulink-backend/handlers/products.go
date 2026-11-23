@@ -98,3 +98,4 @@ func (h *ProductHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 
 	RespondSuccess(w, "Product listing deleted successfully", nil)
 }
+

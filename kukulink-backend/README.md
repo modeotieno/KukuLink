@@ -121,3 +121,4 @@ go test -v ./...
   - **Body**: `{ "name", "phone", "email", "region", "message" }`
   - Automatically flags urgent veterinary requests if keywords like "mortality", "outbreak", or "urgent" are detected.
 - `GET /api/contact` *(Requires Auth)* — View support tickets.
+
