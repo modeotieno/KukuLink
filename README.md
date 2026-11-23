@@ -1,7 +1,7 @@
-# 🐓 KukuLink
+# 🐓 KukuLink - Digital Poultry Platform & Agri-Marketplace
 
 > **Growing Together. Farming Smarter.**  
-> A modern digital poultry management platform, breed knowledge base, and direct agri-marketplace engineered for poultry farmers, input suppliers, and bulk off-takers.
+> A comprehensive, full-stack digital poultry management platform, breed knowledge base, and direct agri-marketplace engineered for poultry farmers, input suppliers, veterinarians, and bulk off-takers across East Africa and beyond.
 
 [![React](https://img.shields.io/badge/React-19.3-61dafb?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8.3-646cff?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
@@ -12,115 +12,142 @@
 
 ## 📖 Overview
 
-**KukuLink** bridges the gap between poultry smallholders, commercial producers, veterinarians, feed millers, and off-takers. By digitizing flock health standards, breed guides, and agricultural commerce, KukuLink helps producers increase flock productivity, reduce disease mortality through biosecurity protocols, and sell directly to verified buyers without exploitative intermediaries.
+**KukuLink** bridges the critical gap between smallholder poultry producers, commercial farm managers, licensed veterinary doctors, certified feed millers, and bulk off-takers. 
+
+By unifying flock health management, biosecurity standards, breed guides, and agricultural commerce into one cohesive digital ecosystem, KukuLink helps farmers:
+- **Maximize Flock Productivity**: Access vet-calibrated feeding ratios and vaccination schedules for high-performance layers, fast broilers, and hardy heritage birds.
+- **Prevent Disease Outbreaks**: Instant triage and direct consultation for avian symptoms, Newcastle, Gumboro, and coccidiosis.
+- **Eliminate Middlemen**: Buy and sell fresh eggs, day-old chicks (DOCs), medicines, and equipment directly through the verified agricultural marketplace.
 
 ---
 
-## ✨ Key Features
+## 🏗️ System Architecture
 
-### 🐣 1. Poultry Breeds & Genetics Directory
-- Comprehensive breed profiles covering **Heritage Kienyeji, Fast-Growth Broilers, High-Performance Layers, Improved Dual-Purpose (Kuroiler, Kenbro, Sasso, Rainbow Rooster), Turkeys, Ducks, Geese, and Guinea Fowls**.
-- Detailed agronomic specifications:
-  - Feed conversion ratios (FCR) & nutrition strategies
-  - Maturity and egg-laying cycles
-  - Optimal housing and ventilation requirements
-  - Climate adaptability and disease resistance ratings
+```mermaid
+graph TD
+    Client["React 19 Frontend (Vite)"] -->|REST API & JWT| Backend["Go 1.22 Backend Service"]
+    Backend --> Auth["HMAC-SHA256 Auth & Middleware"]
+    Backend --> Storage["Thread-Safe Persistent Storage Engine"]
+    Backend --> Breeds["Breeds & Genetics Directory"]
+    Backend --> Market["Agri-Marketplace & Orders"]
+    Backend --> Flocks["Flock Management & Daily Logs"]
+    Backend --> Vet["Emergency Vet Consultation"]
+```
 
-### 🛒 2. Agri-Marketplace
-- **Live Birds & Chicks**: Day-Old Chicks (DOCs), point-of-lay pullets, mature broilers, and breeding stock.
-- **Feeds & Nutrition**: Certified chick mash, growers mash, layer pellets, and nutritional supplements.
-- **Equipment & Technology**: Automatic egg incubators, brooders, nipple drinkers, automated feeding lines, and battery cages.
-- **Farm Direct Trade**: Direct inquiry modal connecting farmers to verified vendors and off-takers.
-
-### 🛡️ 3. Farm Management & Extension Services
-- **Biosecurity & Vaccination Schedules**: Vet-approved vaccination protocols (Marek's, Newcastle, Gumboro, Fowl Pox, Fowl Typhoid).
-- **Flock Records & Profitability**: Feed consumption calculators and production metrics.
-- **Agricultural Advisory Desk**: Direct access to veterinary extension officers and disease outbreak reporting.
-
-### 👥 4. Multi-Role Portal
-- **Smallholder & Commercial Farmers**: Access flock management, track records, and list harvests.
-- **Agrovets & Feed Millers**: Showcase certified inputs, feeds, and equipment.
-- **Bulk Buyers & Off-Takers**: Source consistent, high-volume poultry meat and eggs directly from verified farms.
-
----
-
-## 🏗️ Repository Architecture
+### Directory Structure
 
 ```bash
 KukuLink/
-├── kukulink-frontend/          # React 19 + Vite Web Application
-│   ├── public/                 # Static assets, logos, and product images
+├── kukulink-frontend/          # React 19 + Vite Frontend Application
+│   ├── public/                 # Static assets, branding, and imagery
 │   ├── src/
-│   │   ├── assets/             # Branding and SVG vectors
-│   │   ├── components/         # Reusable UI components
-│   │   │   ├── Navbar.jsx      # Sticky responsive navigation with active state
-│   │   │   ├── Footer.jsx      # Compact, responsive forest-green footer
-│   │   │   ├── Hero.jsx        # Value proposition & quick action cards
-│   │   │   ├── CockLogo.jsx    # Custom animated vector poultry logo
-│   │   │   └── ProductModal.jsx# Marketplace product detail & inquiry modal
-│   │   ├── pages/              # Application views
-│   │   │   ├── HomePage.jsx    # Landing overview & featured sections
-│   │   │   ├── BreedsPage.jsx  # In-depth poultry breed directory
-│   │   │   ├── MarketPage.jsx  # Interactive poultry marketplace
-│   │   │   ├── ServicesPage.jsx# Advisory, biosecurity & management tools
-│   │   │   ├── AboutPage.jsx   # Mission, impact, and team background
-│   │   │   ├── ContactPage.jsx # Regional extension desks & inquiry form
-│   │   │   └── RegisterPage.jsx# Multi-role authentication & onboarding
-│   │   ├── data/
-│   │   │   └── poultryData.js  # Rich catalog data for breeds, products & services
-│   │   ├── App.css             # Unified styling system & responsive design
-│   │   ├── App.jsx             # Main router & modal state controller
+│   │   ├── components/         # Navbar, Footer, Hero, Logos, Product Modals
+│   │   ├── pages/              # Home, Breeds, Marketplace, Services, About, Contact, Register
+│   │   ├── services/api.js     # Unified API Client for backend communication
+│   │   ├── data/poultryData.js # Static fallback metadata
+│   │   ├── App.css             # Unified CSS system & responsive UI
+│   │   ├── App.jsx             # Main router & application controller
 │   │   └── main.jsx            # React root mount
-│   ├── package.json            # Node.js dependencies & scripts
-│   └── vite.config.js          # Vite build configuration
+│   ├── README.md               # Frontend documentation
+│   └── package.json            # Dependencies & scripts
 │
-└── kukulink-backend/           # Go REST API backend (In development)
-    └── go.mod                  # Go module definition
+├── kukulink-backend/           # Go 1.22 REST API Backend
+│   ├── main.go                 # Server entrypoint, routing & graceful setup
+│   ├── main_test.go            # Backend integration and unit test suite
+│   ├── models/                 # Data schemas (Users, Breeds, Products, Flocks, Logs)
+│   ├── middleware/             # CORS, JWT tokens, and constant-time password verification
+│   ├── storage/                # Thread-safe persistent file store & seed data
+│   ├── handlers/               # HTTP endpoints (Auth, Breeds, Products, Inquiries, Flocks)
+│   ├── README.md               # Backend documentation
+│   └── go.mod                  # Go module definition (Zero external dependencies)
+│
+└── README.md                   # Full-stack documentation
 ```
 
 ---
 
-## 🚀 Getting Started
+## ✨ Features Breakdown
+
+### 🐣 1. Poultry Breeds & Genetics Directory
+- Profiles for **Heritage Kienyeji, Fast-Growth Broilers (Cobb 500, Ross 308), Commercial Layers (ISA Brown, Lohmann), Improved Dual-Purpose (Kuroiler, Kenbro, Sasso), Turkeys, and Ducks**.
+- Detailed agronomic specifications:
+  - Feed conversion ratios (FCR) & nutrition strategies
+  - Maturity periods and egg-laying yields
+  - Housing, floor space, and ventilation requirements
+  - Climate adaptability and disease resilience ratings
+
+### 🛒 2. Agri-Marketplace
+- **Eggs (KES 490 / Crate)**: Fresh table eggs and certified fertile hatching eggs.
+- **Veterinary Medicines & Vaccines**: Toltrazuril, Enrofloxacin, Newcastle Lasota, and Gumboro vaccines.
+- **Day-Old Chicks (DOCs)**: Pre-vaccinated commercial and heritage chicks.
+- **Equipment & Incubators**: Solar/AC automated egg incubators, automatic bell drinkers, and feeders.
+- Direct buyer-seller order inquiry modal with instant supplier notification.
+
+### 🛡️ 3. Farm Management & Extension Services
+- **Flock Batch Tracking**: Register batches by breed, housing type, and initial bird count.
+- **Daily Production Logs**: Record daily mortality, feed consumption (kg), and egg collection.
+- **Emergency Veterinary Advisory**: Automatic symptom triage for acute flock disease inquiries.
+
+### 👥 4. Multi-Role Authentication
+- **Farmers**: Access flock management, track production records, and list harvests.
+- **Agrovets & Feed Millers**: Showcase verified inputs, medicines, and equipment.
+- **Veterinary Professionals**: Offer extension guidance and disease alerts.
+- **Bulk Off-Takers**: Source high-volume poultry meat and eggs directly from certified farms.
+
+---
+
+## 🚀 Quick Start Guide
 
 ### Prerequisites
-
-Ensure you have the following installed on your local machine:
-- **Node.js** (v18.0.0 or higher)
-- **npm** or **yarn** / **pnpm**
-- **Go** (v1.22 or higher, for backend development)
+- **Node.js** (v18+)
+- **Go** (v1.22+)
 - **Git**
 
 ---
 
-### Installation & Local Setup
+### Step 1: Start the Backend Service
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/modeotieno/KukuLink.git
-   cd KukuLink
-   ```
+```bash
+cd kukulink-backend
+go run main.go
+```
+The backend API starts on **`http://localhost:8080`**.
+To run automated backend tests:
+```bash
+go test -v ./...
+```
 
-2. **Frontend Setup:**
-   ```bash
-   cd kukulink-frontend
-   npm install
-   ```
+---
 
-3. **Start the Development Server:**
-   ```bash
-   npm run dev
-   ```
-   Open your browser and navigate to **`http://localhost:5173`**.
+### Step 2: Start the Frontend Application
 
-4. **Build for Production:**
-   ```bash
-   npm run build
-   ```
+In a new terminal window:
+```bash
+cd kukulink-frontend
+npm install
+npm run dev
+```
+Open **`http://localhost:5173`** in your browser to interact with the full platform!
 
-5. **Lint the Codebase:**
-   ```bash
-   npm run lint
-   ```
+---
+
+## 📡 API Reference Overview
+
+| Endpoint | Method | Description | Auth Required |
+| :--- | :--- | :--- | :--- |
+| `/api/health` | `GET` | Service status, uptime & inventory stats | No |
+| `/api/auth/register` | `POST` | Register a new user (farmer/supplier/vet/buyer) | No |
+| `/api/auth/login` | `POST` | Authenticate with email/phone & password | No |
+| `/api/auth/profile` | `GET` | Get current user profile | **Yes** (Bearer JWT) |
+| `/api/categories` | `GET` | List all poultry classes | No |
+| `/api/breeds` | `GET` | List breed profiles (supports `?category=...&search=...`) | No |
+| `/api/breeds/{id}` | `GET` | Specific breed agronomic details | No |
+| `/api/products` | `GET` | List marketplace items (filters: category, search, county, price) | No |
+| `/api/products` | `POST` | Create a new marketplace product listing | **Yes** (Bearer JWT) |
+| `/api/inquiries` | `POST` | Submit a direct buyer order or inquiry | No |
+| `/api/flocks` | `GET`, `POST`| List and register active poultry flocks | **Yes** (Bearer JWT) |
+| `/api/flocks/{id}/logs` | `POST`, `GET`| Record and view daily mortality, feed, and egg logs | **Yes** (Bearer JWT) |
+| `/api/contact` | `POST` | Submit support inquiries or emergency vet requests | No |
 
 ---
 
@@ -128,51 +155,23 @@ Ensure you have the following installed on your local machine:
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend Framework** | [React 19](https://react.dev/) |
-| **Tooling & Bundler** | [Vite 8](https://vitejs.dev/) |
-| **Icons & Visuals** | [Lucide React](https://lucide.dev/) |
-| **Styling** | Modern CSS3 (Custom Variables, Flexbox, CSS Grid, Responsive) |
-| **Linter** | [Oxlint](https://oxc.rs/) |
-| **Backend** | [Go (Golang) 1.22](https://go.dev/) |
-| **Version Control** | Git & GitHub |
+| **Frontend** | React 19, Vite 8, Lucide React, Modern CSS3 System |
+| **Backend** | Go (Golang) 1.22 Standard Library HTTP Routing |
+| **Authentication** | HMAC-SHA256 JWT, Salted SHA-256 Hashing |
+| **Persistence** | Thread-safe in-memory cache with atomic JSON disk snapshots |
+| **Linter & Tests** | Oxlint (Frontend), `go test` (Backend) |
 
 ---
 
-## 🗺️ Roadmap
+## 🤝 Pre-Seeded Demo Credentials
 
-- [x] Responsive landing page & multi-page platform navigation
-- [x] Complete poultry breeds directory with feeding & growth profiles
-- [x] Interactive agri-marketplace with category filtering & product modals
-- [x] Sleek, compact responsive footer & unified brand theme
-- [x] Role-based registration & onboarding workflows
-- [ ] Connect Go REST API endpoints for user authentication (JWT)
-- [ ] Real-time market price ticker for poultry meat & eggs
-- [ ] M-Pesa / Mobile Money payment integration for direct trade
-- [ ] Automated SMS & WhatsApp vaccination reminder system for farmers
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! If you'd like to improve KukuLink:
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+For quick testing and evaluation, you can use any of these pre-configured accounts:
+- **Farmer Profile**: `farmer@kukulink.com` / `password123`
+- **Supplier Profile**: `supplier@kukulink.com` / `password123`
+- **Veterinary Consultant**: `vet@kukulink.com` / `password123`
 
 ---
 
 ## 📄 License
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
----
-
-## 📬 Contact & Support
-
-- **Project Lead**: Mode Otieno ([@modeotieno](https://github.com/modeotieno))
-- **Support Email**: support@kukulink.com
-- **Repository**: [https://github.com/modeotieno/KukuLink](https://github.com/modeotieno/KukuLink)
-
