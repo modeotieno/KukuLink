@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { GLOBAL_REGIONS, KENYA_COUNTIES, USER_ROLES } from '../data/poultryData';
 
-export default function RegisterPage({ initialTab = 'signup', initialRole = 'farmer' }) {
+export default function RegisterPage({ initialTab = 'signin', initialRole = 'farmer' }) {
   const [activeTab, setActiveTab] = useState(initialTab); // 'signup' or 'signin'
   const [selectedRole, setSelectedRole] = useState(initialRole);
   const [showPassword, setShowPassword] = useState(false);

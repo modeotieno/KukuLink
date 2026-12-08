@@ -34,6 +34,7 @@ func main() {
 	breedHandler := handlers.NewBreedHandler(store)
 	productHandler := handlers.NewProductHandler(store)
 	inquiryHandler := handlers.NewInquiryHandler(store)
+	connectHandler := handlers.NewConnectHandler(store)
 	flockHandler := handlers.NewFlockHandler(store)
 	contactHandler := handlers.NewContactHandler(store)
 	healthHandler := handlers.NewHealthHandler(store)
@@ -48,6 +49,13 @@ func main() {
 	mux.HandleFunc("POST /api/auth/login", authHandler.Login)
 	mux.HandleFunc("GET /api/auth/profile", middleware.AuthRequired(authHandler.GetProfile))
 
+	// Connect Ecosystem: Directory (Customers, Sellers, Farmers, Producers, Vets) & Demand Board
+	mux.HandleFunc("GET /api/directory", connectHandler.GetDirectory)
+	mux.HandleFunc("GET /api/requests", connectHandler.GetBuyerRequests)
+	mux.HandleFunc("POST /api/requests", connectHandler.CreateBuyerRequest)
+	mux.HandleFunc("POST /api/connections", connectHandler.CreateConnection)
+	mux.HandleFunc("GET /api/connections", connectHandler.GetConnections)
+
 	// Breeds & Categories
 	mux.HandleFunc("GET /api/categories", breedHandler.GetCategories)
 	mux.HandleFunc("GET /api/breeds", breedHandler.GetBreeds)
@@ -56,12 +64,12 @@ func main() {
 	// Marketplace Products
 	mux.HandleFunc("GET /api/products", productHandler.GetProducts)
 	mux.HandleFunc("GET /api/products/{id}", productHandler.GetProductByID)
-	mux.HandleFunc("POST /api/products", middleware.AuthRequired(productHandler.CreateProduct))
-	mux.HandleFunc("DELETE /api/products/{id}", middleware.AuthRequired(productHandler.DeleteProduct))
+	mux.HandleFunc("POST /api/products", middleware.OptionalAuth(productHandler.CreateProduct))
+	mux.HandleFunc("DELETE /api/products/{id}", middleware.OptionalAuth(productHandler.DeleteProduct))
 
 	// Inquiries & Orders
 	mux.HandleFunc("POST /api/inquiries", inquiryHandler.CreateInquiry)
-	mux.HandleFunc("GET /api/inquiries", middleware.AuthRequired(inquiryHandler.GetInquiries))
+	mux.HandleFunc("GET /api/inquiries", inquiryHandler.GetInquiries)
 
 	// Flocks & Daily Records
 	mux.HandleFunc("GET /api/flocks", middleware.AuthRequired(flockHandler.GetFlocks))
@@ -89,7 +97,7 @@ func main() {
 				return
 			}
 			if r.Method == http.MethodDelete {
-				middleware.AuthRequired(productHandler.DeleteProduct)(w, r)
+				middleware.OptionalAuth(productHandler.DeleteProduct)(w, r)
 				return
 			}
 		}

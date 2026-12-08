@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -13,40 +14,46 @@ import (
 
 // Store defines thread-safe storage operations
 type Store struct {
-	mu          sync.RWMutex
-	filePath    string
-	Users       map[string]*models.User
-	Categories  []models.PoultryCategory
-	Breeds      map[string]*models.Breed
-	Products    map[string]*models.Product
-	Inquiries   map[string]*models.Inquiry
-	Flocks      map[string]*models.Flock
-	DailyLogs   map[string][]models.DailyLog
-	Contacts    map[string]*models.ContactMessage
+	mu            sync.RWMutex
+	filePath      string
+	Users         map[string]*models.User
+	Categories    []models.PoultryCategory
+	Breeds        map[string]*models.Breed
+	Products      map[string]*models.Product
+	Inquiries     map[string]*models.Inquiry
+	BuyerRequests map[string]*models.BuyerRequest
+	Connections   map[string]*models.ConnectionMessage
+	Flocks        map[string]*models.Flock
+	DailyLogs     map[string][]models.DailyLog
+	Contacts      map[string]*models.ContactMessage
 }
 
 type dataSnapshot struct {
-	Users      []*models.User            `json:"users"`
-	Breeds     []*models.Breed           `json:"breeds"`
-	Products   []*models.Product         `json:"products"`
-	Inquiries  []*models.Inquiry         `json:"inquiries"`
-	Flocks     []*models.Flock           `json:"flocks"`
-	DailyLogs  map[string][]models.DailyLog `json:"dailyLogs"`
-	Contacts   []*models.ContactMessage  `json:"contacts"`
+	Users         []*models.User              `json:"users"`
+	Breeds        []*models.Breed             `json:"breeds"`
+	Products      []*models.Product           `json:"products"`
+	Inquiries     []*models.Inquiry           `json:"inquiries"`
+	BuyerRequests []*models.BuyerRequest      `json:"buyerRequests"`
+	Connections   []*models.ConnectionMessage `json:"connections"`
+	Flocks        []*models.Flock             `json:"flocks"`
+	DailyLogs     map[string][]models.DailyLog `json:"dailyLogs"`
+	Contacts      []*models.ContactMessage    `json:"contacts"`
 }
 
 // NewStore initializes memory cache and loads persisted state from disk
 func NewStore(dataFile string) (*Store, error) {
 	s := &Store{
-		filePath:   dataFile,
-		Users:      make(map[string]*models.User),
-		Categories: GetDefaultCategories(),
-		Breeds:     make(map[string]*models.Breed),
-		Products:   make(map[string]*models.Product),
-		Inquiries:  make(map[string]*models.Inquiry),
-		Flocks:     make(map[string]*models.Flock),
-		DailyLogs:  make(map[string][]models.DailyLog),
-		Contacts:   make(map[string]*models.ContactMessage),
+		filePath:      dataFile,
+		Users:         make(map[string]*models.User),
+		Categories:    GetDefaultCategories(),
+		Breeds:        make(map[string]*models.Breed),
+		Products:      make(map[string]*models.Product),
+		Inquiries:     make(map[string]*models.Inquiry),
+		BuyerRequests: make(map[string]*models.BuyerRequest),
+		Connections:   make(map[string]*models.ConnectionMessage),
+		Flocks:        make(map[string]*models.Flock),
+		DailyLogs:     make(map[string][]models.DailyLog),
+		Contacts:      make(map[string]*models.ContactMessage),
 	}
 
 	// Seed default rich data first
@@ -58,7 +65,6 @@ func NewStore(dataFile string) (*Store, error) {
 			return nil, fmt.Errorf("failed to load data from %s: %w", dataFile, err)
 		}
 	} else {
-		// Ensure parent directory exists and persist default seed
 		dir := filepath.Dir(dataFile)
 		if err := os.MkdirAll(dir, 0755); err == nil {
 			_ = s.saveToFileLocked()
@@ -69,22 +75,21 @@ func NewStore(dataFile string) (*Store, error) {
 }
 
 func (s *Store) seedDefaults() {
-	// Seed Breeds
 	for _, b := range GetDefaultBreeds() {
 		breedCopy := b
 		s.Breeds[breedCopy.ID] = &breedCopy
 	}
-
-	// Seed Marketplace Products
 	for _, p := range GetDefaultProducts() {
 		prodCopy := p
 		s.Products[prodCopy.ID] = &prodCopy
 	}
-
-	// Seed Demo Users
 	for _, u := range GetDefaultUsers() {
 		userCopy := u
 		s.Users[userCopy.ID] = &userCopy
+	}
+	for _, r := range GetDefaultBuyerRequests() {
+		reqCopy := r
+		s.BuyerRequests[reqCopy.ID] = &reqCopy
 	}
 }
 
@@ -114,6 +119,12 @@ func (s *Store) loadFromFile() error {
 	for _, inq := range snap.Inquiries {
 		s.Inquiries[inq.ID] = inq
 	}
+	for _, req := range snap.BuyerRequests {
+		s.BuyerRequests[req.ID] = req
+	}
+	for _, conn := range snap.Connections {
+		s.Connections[conn.ID] = conn
+	}
 	for _, f := range snap.Flocks {
 		s.Flocks[f.ID] = f
 	}
@@ -139,13 +150,15 @@ func (s *Store) saveToFileLocked() error {
 	}
 
 	snap := dataSnapshot{
-		Users:     make([]*models.User, 0, len(s.Users)),
-		Breeds:    make([]*models.Breed, 0, len(s.Breeds)),
-		Products:  make([]*models.Product, 0, len(s.Products)),
-		Inquiries: make([]*models.Inquiry, 0, len(s.Inquiries)),
-		Flocks:    make([]*models.Flock, 0, len(s.Flocks)),
-		DailyLogs: s.DailyLogs,
-		Contacts:  make([]*models.ContactMessage, 0, len(s.Contacts)),
+		Users:         make([]*models.User, 0, len(s.Users)),
+		Breeds:        make([]*models.Breed, 0, len(s.Breeds)),
+		Products:      make([]*models.Product, 0, len(s.Products)),
+		Inquiries:     make([]*models.Inquiry, 0, len(s.Inquiries)),
+		BuyerRequests: make([]*models.BuyerRequest, 0, len(s.BuyerRequests)),
+		Connections:   make([]*models.ConnectionMessage, 0, len(s.Connections)),
+		Flocks:        make([]*models.Flock, 0, len(s.Flocks)),
+		DailyLogs:     s.DailyLogs,
+		Contacts:      make([]*models.ContactMessage, 0, len(s.Contacts)),
 	}
 
 	for _, u := range s.Users {
@@ -159,6 +172,12 @@ func (s *Store) saveToFileLocked() error {
 	}
 	for _, inq := range s.Inquiries {
 		snap.Inquiries = append(snap.Inquiries, inq)
+	}
+	for _, req := range s.BuyerRequests {
+		snap.BuyerRequests = append(snap.BuyerRequests, req)
+	}
+	for _, conn := range s.Connections {
+		snap.Connections = append(snap.Connections, conn)
 	}
 	for _, f := range s.Flocks {
 		snap.Flocks = append(snap.Flocks, f)
@@ -185,7 +204,6 @@ func (s *Store) CreateUser(u *models.User) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// Check uniqueness of email and phone
 	for _, existing := range s.Users {
 		if u.Email != "" && strings.EqualFold(existing.Email, u.Email) {
 			return fmt.Errorf("email already in use")
@@ -195,6 +213,7 @@ func (s *Store) CreateUser(u *models.User) error {
 		}
 	}
 
+	u.Verified = true
 	s.Users[u.ID] = u
 	_ = s.saveToFileLocked()
 	return nil
@@ -218,6 +237,93 @@ func (s *Store) GetUserByID(id string) (*models.User, bool) {
 	defer s.mu.RUnlock()
 	u, ok := s.Users[id]
 	return u, ok
+}
+
+func roleLabelFor(role string) string {
+	switch strings.ToLower(role) {
+	case models.RoleFarmer:
+		return "Farmer & Producer"
+	case models.RoleVet:
+		return "Veterinary Doctor"
+	case models.RoleHatchery:
+		return "Hatchery & Chicks Producer"
+	case models.RoleSupplier, models.RoleSeller:
+		return "Product Seller & Agrovet"
+	case models.RoleBuyer:
+		return "Customer & Bulk Buyer"
+	default:
+		return "KukuLink Member"
+	}
+}
+
+// GetDirectory returns public profiles of farmers, sellers, hatcheries, vets, and buyers
+func (s *Store) GetDirectory(roleFilter, locationFilter, search string) []models.DirectoryMember {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	listingCounts := make(map[string]int)
+	for _, p := range s.Products {
+		if p.SellerID != "" {
+			listingCounts[p.SellerID]++
+		}
+	}
+
+	var members []models.DirectoryMember
+	searchLower := strings.ToLower(strings.TrimSpace(search))
+	locLower := strings.ToLower(strings.TrimSpace(locationFilter))
+	roleLower := strings.ToLower(strings.TrimSpace(roleFilter))
+
+	for _, u := range s.Users {
+		uRole := strings.ToLower(u.Role)
+		if roleLower != "" && roleLower != "all" {
+			if roleLower == "seller" || roleLower == "supplier" {
+				if uRole != "seller" && uRole != "supplier" && uRole != "hatchery" {
+					continue
+				}
+			} else if uRole != roleLower {
+				continue
+			}
+		}
+
+		if locLower != "" && locLower != "all" && !strings.Contains(strings.ToLower(u.Region), locLower) {
+			continue
+		}
+
+		displayName := u.BusinessName
+		if displayName == "" {
+			displayName = u.FullName
+		}
+
+		if searchLower != "" {
+			matched := strings.Contains(strings.ToLower(u.FullName), searchLower) ||
+				strings.Contains(strings.ToLower(u.BusinessName), searchLower) ||
+				strings.Contains(strings.ToLower(u.PoultryType), searchLower) ||
+				strings.Contains(strings.ToLower(u.Region), searchLower)
+			if !matched {
+				continue
+			}
+		}
+
+		members = append(members, models.DirectoryMember{
+			ID:           u.ID,
+			Name:         u.FullName,
+			BusinessName: displayName,
+			Role:         u.Role,
+			RoleLabel:    roleLabelFor(u.Role),
+			Region:       u.Region,
+			Phone:        u.Phone,
+			Specialty:    u.PoultryType,
+			FlockSize:    u.FlockSize,
+			Verified:     u.Verified,
+			ListingCount: listingCounts[u.ID],
+		})
+	}
+
+	sort.Slice(members, func(i, j int) bool {
+		return members[i].BusinessName < members[j].BusinessName
+	})
+
+	return members
 }
 
 // Category operations
@@ -269,8 +375,14 @@ func (s *Store) GetProducts(category, search, location string, minPrice, maxPric
 	locLower := strings.ToLower(location)
 
 	for _, p := range s.Products {
-		if category != "" && category != "all" && !strings.EqualFold(p.Category, category) {
-			continue
+		if category != "" && category != "all" {
+			if category == "chicks" {
+				if !strings.EqualFold(p.Category, "chicks") && !strings.EqualFold(p.Category, "mature") {
+					continue
+				}
+			} else if !strings.EqualFold(p.Category, category) {
+				continue
+			}
 		}
 		if location != "" && location != "all" && !strings.Contains(strings.ToLower(p.Location), locLower) {
 			continue
@@ -292,6 +404,10 @@ func (s *Store) GetProducts(category, search, location string, minPrice, maxPric
 		}
 		result = append(result, p)
 	}
+
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].CreatedAt.After(result[j].CreatedAt)
+	})
 	return result
 }
 
@@ -320,6 +436,74 @@ func (s *Store) DeleteProduct(id string) bool {
 	return false
 }
 
+// BuyerRequest operations (Customer & Farmer Demand Board)
+func (s *Store) GetBuyerRequests(lookingFor, location, search string) []*models.BuyerRequest {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var result []*models.BuyerRequest
+	searchLower := strings.ToLower(strings.TrimSpace(search))
+	locLower := strings.ToLower(strings.TrimSpace(location))
+
+	for _, r := range s.BuyerRequests {
+		if lookingFor != "" && lookingFor != "all" && !strings.EqualFold(r.LookingFor, lookingFor) {
+			continue
+		}
+		if location != "" && location != "all" && !strings.Contains(strings.ToLower(r.Location), locLower) {
+			continue
+		}
+		if searchLower != "" {
+			match := strings.Contains(strings.ToLower(r.Title), searchLower) ||
+				strings.Contains(strings.ToLower(r.RequesterName), searchLower) ||
+				strings.Contains(strings.ToLower(r.Notes), searchLower) ||
+				strings.Contains(strings.ToLower(r.Location), searchLower)
+			if !match {
+				continue
+			}
+		}
+		result = append(result, r)
+	}
+
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].CreatedAt.After(result[j].CreatedAt)
+	})
+	return result
+}
+
+func (s *Store) CreateBuyerRequest(req *models.BuyerRequest) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.BuyerRequests[req.ID] = req
+	_ = s.saveToFileLocked()
+}
+
+// Connection operations
+func (s *Store) CreateConnection(conn *models.ConnectionMessage) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Connections[conn.ID] = conn
+	if conn.TargetType == "request" {
+		if req, ok := s.BuyerRequests[conn.TargetID]; ok {
+			req.ResponseCount++
+		}
+	}
+	_ = s.saveToFileLocked()
+}
+
+func (s *Store) GetConnections() []*models.ConnectionMessage {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var result []*models.ConnectionMessage
+	for _, c := range s.Connections {
+		result = append(result, c)
+	}
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].CreatedAt.After(result[j].CreatedAt)
+	})
+	return result
+}
+
 // Inquiry operations
 func (s *Store) CreateInquiry(inq *models.Inquiry) {
 	s.mu.Lock()
@@ -336,6 +520,9 @@ func (s *Store) GetInquiries() []*models.Inquiry {
 	for _, inq := range s.Inquiries {
 		result = append(result, inq)
 	}
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].CreatedAt.After(result[j].CreatedAt)
+	})
 	return result
 }
 
@@ -392,7 +579,6 @@ func (s *Store) AddDailyLog(log models.DailyLog) {
 
 	s.DailyLogs[log.FlockID] = append(s.DailyLogs[log.FlockID], log)
 
-	// Update current count on flock if mortality recorded
 	if f, ok := s.Flocks[log.FlockID]; ok && log.Mortality > 0 {
 		f.CurrentCount -= log.Mortality
 		if f.CurrentCount < 0 {
@@ -415,12 +601,14 @@ func (s *Store) GetStats() map[string]int {
 	defer s.mu.RUnlock()
 
 	return map[string]int{
-		"users":      len(s.Users),
-		"categories": len(s.Categories),
-		"breeds":     len(s.Breeds),
-		"products":   len(s.Products),
-		"inquiries":  len(s.Inquiries),
-		"flocks":     len(s.Flocks),
-		"contacts":   len(s.Contacts),
+		"users":         len(s.Users),
+		"categories":    len(s.Categories),
+		"breeds":        len(s.Breeds),
+		"products":      len(s.Products),
+		"inquiries":     len(s.Inquiries),
+		"buyerRequests": len(s.BuyerRequests),
+		"connections":   len(s.Connections),
+		"flocks":        len(s.Flocks),
+		"contacts":      len(s.Contacts),
 	}
 }

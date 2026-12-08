@@ -175,6 +175,23 @@ func AuthRequired(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// OptionalAuth attaches JWT claims if a valid Bearer token is present, without blocking anonymous requests
+func OptionalAuth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		authHeader := r.Header.Get("Authorization")
+		if authHeader != "" {
+			parts := strings.SplitN(authHeader, " ", 2)
+			if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+				if claims, err := ParseToken(parts[1]); err == nil {
+					ctx := context.WithValue(r.Context(), UserContextKey, claims)
+					r = r.WithContext(ctx)
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	}
+}
+
 // GetUserFromContext extracts JWT claims from request context
 func GetUserFromContext(r *http.Request) (*Claims, bool) {
 	val := r.Context().Value(UserContextKey)

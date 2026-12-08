@@ -6,6 +6,8 @@ import "time"
 const (
 	RoleFarmer   = "farmer"
 	RoleSupplier = "supplier"
+	RoleSeller   = "seller"
+	RoleHatchery = "hatchery"
 	RoleVet      = "vet"
 	RoleBuyer    = "buyer"
 )
@@ -22,8 +24,24 @@ type User struct {
 	BusinessName string    `json:"businessName,omitempty"`
 	FlockSize    string    `json:"flockSize,omitempty"`
 	PoultryType  string    `json:"poultryType,omitempty"`
+	Verified     bool      `json:"verified"`
 	CreatedAt    time.Time `json:"createdAt"`
 	UpdatedAt    time.Time `json:"updatedAt"`
+}
+
+// DirectoryMember is a public-safe profile for connecting customers, sellers, farmers, and vets
+type DirectoryMember struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	BusinessName string `json:"businessName"`
+	Role         string `json:"role"`
+	RoleLabel    string `json:"roleLabel"`
+	Region       string `json:"region"`
+	Phone        string `json:"phone"`
+	Specialty    string `json:"specialty"`
+	FlockSize    string `json:"flockSize,omitempty"`
+	Verified     bool   `json:"verified"`
+	ListingCount int    `json:"listingCount"`
 }
 
 // RegisterRequest is the payload for user registration
@@ -68,43 +86,49 @@ type PoultryCategory struct {
 
 // Breed represents a detailed poultry breed profile
 type Breed struct {
-	ID                  string   `json:"id"`
-	Name                string   `json:"name"`
-	Category            string   `json:"category"`
-	MaturityPeriod      string   `json:"maturityPeriod"`
-	AverageWeightKg     string   `json:"averageWeightKg"`
-	EggsPerYear         string   `json:"eggsPerYear"`
-	FeedConversionRatio string   `json:"feedConversionRatio"`
-	ClimateSuitability  string   `json:"climateSuitability"`
-	DiseaseResilience   string   `json:"diseaseResilience"`
-	HousingRequirement  string   `json:"housingRequirement"`
-	VaccinationSchedule []string `json:"vaccinationSchedule"`
-	Description         string   `json:"description"`
-	Image               string   `json:"image"`
+	ID                  string    `json:"id"`
+	Name                string    `json:"name"`
+	Category            string    `json:"category"`
+	MaturityPeriod      string    `json:"maturityPeriod"`
+	AverageWeightKg     string    `json:"averageWeightKg"`
+	EggsPerYear         string    `json:"eggsPerYear"`
+	FeedConversionRatio string    `json:"feedConversionRatio"`
+	ClimateSuitability  string    `json:"climateSuitability"`
+	DiseaseResilience   string    `json:"diseaseResilience"`
+	HousingRequirement  string    `json:"housingRequirement"`
+	VaccinationSchedule []string  `json:"vaccinationSchedule"`
+	Description         string    `json:"description"`
+	Image               string    `json:"image"`
 	CreatedAt           time.Time `json:"createdAt"`
 }
 
 // Product represents items listed on the KukuLink agri-marketplace
 type Product struct {
-	ID          string    `json:"id"`
-	Title       string    `json:"title"`
-	Category    string    `json:"category"` // 'eggs', 'vet', 'chicks', 'equipment', 'feed'
-	Price       float64   `json:"price"`
-	Currency    string    `json:"currency"` // Default KES
-	Unit        string    `json:"unit"`
-	Location    string    `json:"location"`
-	Seller      string    `json:"seller"`
-	SellerID    string    `json:"sellerId,omitempty"`
-	Rating      float64   `json:"rating"`
-	ReviewCount int       `json:"reviewCount"`
-	Description string    `json:"description"`
-	Badge       string    `json:"badge"`
-	InStock     bool      `json:"inStock"`
-	MinOrder    string    `json:"minOrder"`
-	Phone       string    `json:"phone"`
-	Image       string    `json:"image"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	ID              string    `json:"id"`
+	Title           string    `json:"title"`
+	Category        string    `json:"category"` // 'eggs', 'vet', 'chicks', 'mature', 'equipment', 'feed'
+	CategoryLabel   string    `json:"categoryLabel,omitempty"`
+	SellerRole      string    `json:"sellerRole,omitempty"`      // 'farmer', 'vet', 'seller'
+	SellerRoleLabel string    `json:"sellerRoleLabel,omitempty"` // 'Farmer', 'Veterinary Doctor', 'Product Seller'
+	Price           float64   `json:"price"`
+	Currency        string    `json:"currency"` // Default KES
+	Unit            string    `json:"unit"`
+	Location        string    `json:"location"`
+	Seller          string    `json:"seller"`
+	SellerID        string    `json:"sellerId,omitempty"`
+	Rating          float64   `json:"rating"`
+	ReviewCount     int       `json:"reviewCount"`
+	Reviews         int       `json:"reviews,omitempty"`
+	Description     string    `json:"description"`
+	Badge           string    `json:"badge"`
+	Verified        bool      `json:"verified"`
+	InStock         bool      `json:"inStock"`
+	MinOrder        string    `json:"minOrder"`
+	Phone           string    `json:"phone,omitempty"`
+	ContactPhone    string    `json:"contactPhone,omitempty"`
+	Image           string    `json:"image"`
+	CreatedAt       time.Time `json:"createdAt"`
+	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 // Inquiry represents a buyer order or inquiry for a marketplace product
@@ -112,14 +136,47 @@ type Inquiry struct {
 	ID           string    `json:"id"`
 	ProductID    string    `json:"productId"`
 	ProductTitle string    `json:"productTitle"`
+	Seller       string    `json:"seller,omitempty"`
 	BuyerName    string    `json:"buyerName"`
 	BuyerPhone   string    `json:"buyerPhone"`
-	BuyerEmail   string    `json:"buyerEmail"`
-	BuyerRegion  string    `json:"buyerRegion"`
+	BuyerEmail   string    `json:"buyerEmail,omitempty"`
+	BuyerRegion  string    `json:"buyerRegion,omitempty"`
 	Quantity     int       `json:"quantity"`
-	Message      string    `json:"message"`
+	Message      string    `json:"message,omitempty"`
 	Status       string    `json:"status"` // 'pending', 'contacted', 'fulfilled', 'cancelled'
 	CreatedAt    time.Time `json:"createdAt"`
+}
+
+// BuyerRequest represents a customer or farmer demand post ("Looking to Buy / Need Producer")
+type BuyerRequest struct {
+	ID             string    `json:"id"`
+	RequesterName  string    `json:"requesterName"`
+	RequesterPhone string    `json:"requesterPhone"`
+	RequesterRole  string    `json:"requesterRole"` // 'customer', 'farmer', 'buyer'
+	LookingFor     string    `json:"lookingFor"`    // 'eggs', 'birds', 'chicks', 'vet', 'equipment', 'feed'
+	Title          string    `json:"title"`
+	QuantityNeeded string    `json:"quantityNeeded"`
+	BudgetKES      float64   `json:"budgetKes,omitempty"`
+	Location       string    `json:"location"`
+	Notes          string    `json:"notes"`
+	Status         string    `json:"status"` // 'open', 'matched', 'fulfilled'
+	ResponseCount  int       `json:"responseCount"`
+	CreatedAt      time.Time `json:"createdAt"`
+}
+
+// ConnectionMessage represents a direct link between customer <-> seller <-> farmer <-> vet
+type ConnectionMessage struct {
+	ID             string    `json:"id"`
+	TargetID       string    `json:"targetId"`
+	TargetType     string    `json:"targetType"` // 'member', 'request'
+	TargetName     string    `json:"targetName"`
+	SenderName     string    `json:"senderName"`
+	SenderPhone    string    `json:"senderPhone"`
+	SenderRole     string    `json:"senderRole"`
+	SenderLocation string    `json:"senderLocation,omitempty"`
+	OfferDetails   string    `json:"offerDetails"`
+	Status         string    `json:"status"` // 'sent', 'accepted'
+	CreatedAt      time.Time `json:"createdAt"`
 }
 
 // Flock represents a farmer's active poultry flock batch
@@ -172,4 +229,3 @@ type APIResponse struct {
 	Data    interface{} `json:"data,omitempty"`
 	Error   string      `json:"error,omitempty"`
 }
-

@@ -33,6 +33,25 @@ export const api = {
   // System Health
   getHealth: () => request('/health'),
 
+  // Ecosystem Connect: Directory (Customers, Sellers, Farmers, Producers, Vets) & Demand Board
+  getDirectory: (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.role && filters.role !== 'all') params.append('role', filters.role);
+    if (filters.location && filters.location !== 'all') params.append('location', filters.location);
+    if (filters.search) params.append('search', filters.search);
+    return request(`/directory?${params.toString()}`);
+  },
+  getBuyerRequests: (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.lookingFor && filters.lookingFor !== 'all') params.append('lookingFor', filters.lookingFor);
+    if (filters.location && filters.location !== 'all') params.append('location', filters.location);
+    if (filters.search) params.append('search', filters.search);
+    return request(`/requests?${params.toString()}`);
+  },
+  createBuyerRequest: (reqData) => request('/requests', { method: 'POST', body: JSON.stringify(reqData) }),
+  createConnection: (connData) => request('/connections', { method: 'POST', body: JSON.stringify(connData) }),
+  getConnections: () => request('/connections'),
+
   // Breeds & Categories
   getCategories: () => request('/categories'),
   getBreeds: (category = '', search = '') => {
@@ -55,9 +74,11 @@ export const api = {
   },
   getProductById: (id) => request(`/products/${id}`),
   createProduct: (productData) => request('/products', { method: 'POST', body: JSON.stringify(productData) }),
+  deleteProduct: (id) => request(`/products/${id}`, { method: 'DELETE' }),
 
   // Inquiries / Orders
   submitInquiry: (inquiryData) => request('/inquiries', { method: 'POST', body: JSON.stringify(inquiryData) }),
+  getInquiries: () => request('/inquiries'),
 
   // Contact & Emergency Vet Form
   submitContact: (contactData) => request('/contact', { method: 'POST', body: JSON.stringify(contactData) }),
@@ -87,8 +108,12 @@ export const api = {
     localStorage.removeItem('kukulink_user');
   },
   getCurrentUser: () => {
-    const user = localStorage.getItem('kukulink_user');
-    return user ? JSON.parse(user) : null;
+    try {
+      const user = localStorage.getItem('kukulink_user');
+      return user ? JSON.parse(user) : null;
+    } catch {
+      return null;
+    }
   },
   getProfile: () => request('/auth/profile'),
 
@@ -100,4 +125,3 @@ export const api = {
 };
 
 export default api;
-

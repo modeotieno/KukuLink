@@ -78,6 +78,13 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 	if p.Currency == "" {
 		p.Currency = "KES"
 	}
+	if p.ContactPhone == "" && p.Phone != "" {
+		p.ContactPhone = p.Phone
+	}
+	if p.Phone == "" && p.ContactPhone != "" {
+		p.Phone = p.ContactPhone
+	}
+	p.Verified = true
 	p.InStock = true
 	p.CreatedAt = time.Now()
 	p.UpdatedAt = time.Now()

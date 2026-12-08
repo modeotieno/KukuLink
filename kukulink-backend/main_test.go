@@ -171,3 +171,73 @@ func TestContactAndInquiries(t *testing.T) {
 	}
 }
 
+func TestDirectoryRequestsAndConnections(t *testing.T) {
+	store, cleanup := setupTestStore(t)
+	defer cleanup()
+
+	ch := handlers.NewConnectHandler(store)
+
+	// 1. Directory query
+	req := httptest.NewRequest(http.MethodGet, "/api/directory?location=Kisumu", nil)
+	w := httptest.NewRecorder()
+	ch.GetDirectory(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("Expected 200 for directory, got %d", w.Code)
+	}
+
+	var dirRes models.APIResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &dirRes); err != nil {
+		t.Fatalf("Failed to parse directory JSON: %v", err)
+	}
+	if !dirRes.Success {
+		t.Errorf("Expected directory success true")
+	}
+
+	// 2. Create buyer request
+	buyerReqPayload := models.BuyerRequest{
+		RequesterName:  "Kondele Fresh Mart",
+		RequesterPhone: "+254711223344",
+		RequesterRole:  "customer",
+		LookingFor:     "eggs",
+		Title:          "Looking for 15 crates of eggs weekly",
+		QuantityNeeded: "15 crates",
+		BudgetKES:      490,
+		Location:       "Kisumu Central",
+		Notes:          "Consistent Monday deliveries",
+	}
+	body, _ := json.Marshal(buyerReqPayload)
+	req = httptest.NewRequest(http.MethodPost, "/api/requests", bytes.NewReader(body))
+	w = httptest.NewRecorder()
+	ch.CreateBuyerRequest(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("Expected 201 for buyer request, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 3. List buyer requests
+	req = httptest.NewRequest(http.MethodGet, "/api/requests?lookingFor=eggs", nil)
+	w = httptest.NewRecorder()
+	ch.GetBuyerRequests(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("Expected 200 for buyer requests, got %d", w.Code)
+	}
+
+	// 4. Create direct connection
+	connPayload := models.ConnectionMessage{
+		TargetID:     "req_01",
+		TargetType:   "request",
+		TargetName:   "Acacia Lakefront Hotel",
+		SenderName:   "Omondi Heritage Farm",
+		SenderPhone:  "+254722894510",
+		SenderRole:   "farmer",
+		OfferDetails: "We can supply 30 crates every Monday morning at KES 490/crate.",
+	}
+	body, _ = json.Marshal(connPayload)
+	req = httptest.NewRequest(http.MethodPost, "/api/connections", bytes.NewReader(body))
+	w = httptest.NewRecorder()
+	ch.CreateConnection(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("Expected 201 for connection, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+

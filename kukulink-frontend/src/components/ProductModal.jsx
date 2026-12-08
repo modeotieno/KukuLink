@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { X, MapPin, ShieldCheck, Send, PackageCheck } from 'lucide-react';
+import { X, MapPin, ShieldCheck, Send, PackageCheck, Phone, Sprout, Stethoscope, Store } from 'lucide-react';
+import api from '../services/api';
+
+function getRoleBadgeIcon(role) {
+  if (role === 'farmer') return <Sprout size={13} />;
+  if (role === 'vet') return <Stethoscope size={13} />;
+  return <Store size={13} />;
+}
 
 export default function ProductModal({ product, isOpen, onClose }) {
   const [orderQuantity, setOrderQuantity] = useState(1);
@@ -9,8 +16,20 @@ export default function ProductModal({ product, isOpen, onClose }) {
 
   if (!isOpen || !product) return null;
 
-  const handleOrder = (e) => {
+  const handleOrder = async (e) => {
     e.preventDefault();
+    try {
+      await api.submitInquiry({
+        productId: product.id,
+        productTitle: product.title,
+        seller: product.seller,
+        quantity: Number(orderQuantity) || 1,
+        buyerName,
+        buyerPhone,
+      });
+    } catch {
+      // Offline / frontend-only fallback proceeds smoothly
+    }
     setIsOrdered(true);
   };
 
@@ -36,9 +55,15 @@ export default function ProductModal({ product, isOpen, onClose }) {
               <div className="modal-top-meta">
                 <div className="modal-seller-line">
                   <span className="seller-name-bold">{product.seller}</span>
+                  {product.sellerRoleLabel && (
+                    <span className={`role-badge-chip role-${product.sellerRole || 'seller'}`}>
+                      {getRoleBadgeIcon(product.sellerRole)}
+                      {product.sellerRoleLabel}
+                    </span>
+                  )}
                   {product.verified && (
                     <span className="verified-pill">
-                      <ShieldCheck size={14} /> Verified Supplier
+                      <ShieldCheck size={14} /> Verified
                     </span>
                   )}
                 </div>
@@ -48,6 +73,12 @@ export default function ProductModal({ product, isOpen, onClose }) {
                     <MapPin size={15} color="#159447" />
                     <span>{product.location}</span>
                   </div>
+                  {product.contactPhone && (
+                    <div className="location-row">
+                      <Phone size={14} color="#159447" />
+                      <span>{product.contactPhone}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="modal-price-display">
