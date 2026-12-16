@@ -1,5 +1,10 @@
 // KukuLink Frontend API Client
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+const configuredApiUrl = import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = (() => {
+  if (!configuredApiUrl) return 'http://localhost:8080/api';
+  const origin = configuredApiUrl.startsWith('http') ? configuredApiUrl : `https://${configuredApiUrl}`;
+  return `${origin.replace(/\/+$/, '').replace(/\/api$/i, '')}/api`;
+})();
 
 /**
  * Universal fetch wrapper with automatic JWT header inclusion
@@ -26,6 +31,13 @@ async function request(endpoint, options = {}) {
   } catch (err) {
     console.warn(`[KukuLink API Warning] ${endpoint}:`, err.message);
     throw err;
+  }
+}
+
+function persistAuth(data) {
+  if (data?.token) {
+    localStorage.setItem('kukulink_token', data.token);
+    localStorage.setItem('kukulink_user', JSON.stringify(data.user));
   }
 }
 

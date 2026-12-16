@@ -10,8 +10,21 @@ import (
 
 	"github.com/modeotieno/kukulink-backend/handlers"
 	"github.com/modeotieno/kukulink-backend/models"
+	"github.com/modeotieno/kukulink-backend/services"
 	"github.com/modeotieno/kukulink-backend/storage"
 )
+
+type fakePaymentGateway struct {
+	checkoutID string
+}
+
+func (f *fakePaymentGateway) InitiateSTKPush(phone string, amount float64, reference, description string) (services.STKPushResult, error) {
+	f.checkoutID = "checkout_" + reference
+	return services.STKPushResult{
+		MerchantRequestID: "merchant_" + reference,
+		CheckoutRequestID: f.checkoutID,
+	}, nil
+}
 
 func setupTestStore(t *testing.T) (*storage.Store, func()) {
 	tmpFile := "test_store.json"
@@ -88,13 +101,15 @@ func TestProductsFilter(t *testing.T) {
 	}
 }
 
-func TestAuthRegisterAndLogin(t *testing.T) {
+func TestAuthRegisterPaymentAndLogin(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
 
-	ah := handlers.NewAuthHandler(store)
+	gateway := &fakePaymentGateway{}
+	ah := handlers.NewAuthHandlerWithGateway(store, gateway)
+	ph := handlers.NewPaymentHandler(store, gateway)
 
-	// 1. Register
+	// 1. Register starts the KES 500 STK Push but issues no token
 	regPayload := models.RegisterRequest{
 		FullName: "Test Farmer",
 		Email:    "test@kukulink.com",
@@ -112,7 +127,21 @@ func TestAuthRegisterAndLogin(t *testing.T) {
 		t.Fatalf("Expected 201 Created, got %d: %s", w.Code, w.Body.String())
 	}
 
-	// 2. Login with email
+	var regRes struct {
+		Data models.RegistrationResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &regRes); err != nil {
+		t.Fatalf("Failed to decode registration response: %v", err)
+	}
+	if regRes.Data.Payment == nil || regRes.Data.Payment.Amount != models.RegistrationFeeKES {
+		t.Fatalf("Expected a KES 500 pending payment")
+	}
+	if regRes.Data.Payment.Status != models.PaymentStatusPending {
+		t.Fatalf("Expected pending payment, got %s", regRes.Data.Payment.Status)
+	}
+	reference := regRes.Data.Payment.Reference
+
+	// 2. Login must be blocked until the payment is confirmed
 	loginPayload := models.LoginRequest{
 		LoginIdentifier: "test@kukulink.com",
 		Password:        "strongPassword123",
@@ -120,16 +149,58 @@ func TestAuthRegisterAndLogin(t *testing.T) {
 	body, _ = json.Marshal(loginPayload)
 	req = httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewReader(body))
 	w = httptest.NewRecorder()
-
 	ah.Login(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("Expected 200 OK for login, got %d: %s", w.Code, w.Body.String())
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("Expected 403 before payment, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var authRes models.APIResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &authRes)
-	if !authRes.Success {
-		t.Errorf("Expected login success true")
+	// 3. Daraja callback confirms payment and activates the account
+	callback := map[string]interface{}{
+		"Body": map[string]interface{}{
+			"stkCallback": map[string]interface{}{
+				"MerchantRequestID": "merchant_" + reference,
+				"CheckoutRequestID": gateway.checkoutID,
+				"ResultCode":        0,
+				"ResultDesc":        "The service request is processed successfully.",
+				"CallbackMetadata": map[string]interface{}{
+					"Item": []map[string]interface{}{
+						{"Name": "Amount", "Value": 500},
+						{"Name": "MpesaReceiptNumber", "Value": "QKTEST123"},
+					},
+				},
+			},
+		},
+	}
+	body, _ = json.Marshal(callback)
+	req = httptest.NewRequest(http.MethodPost, "/api/payments/callback", bytes.NewReader(body))
+	w = httptest.NewRecorder()
+	ph.Callback(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("Expected 200 for callback, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// 4. Status now returns a token
+	req = httptest.NewRequest(http.MethodGet, "/api/payments/status?reference="+reference, nil)
+	w = httptest.NewRecorder()
+	ph.Status(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("Expected 200 for payment status, got %d: %s", w.Code, w.Body.String())
+	}
+	var statusRes struct {
+		Data models.PaymentStatusResponse `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &statusRes)
+	if statusRes.Data.Status != models.PaymentStatusCompleted || statusRes.Data.Token == "" {
+		t.Fatalf("Expected completed payment with token, got %+v", statusRes.Data)
+	}
+
+	// 5. Login succeeds after payment
+	body, _ = json.Marshal(loginPayload)
+	req = httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewReader(body))
+	w = httptest.NewRecorder()
+	ah.Login(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("Expected 200 OK for login after payment, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -239,5 +310,3 @@ func TestDirectoryRequestsAndConnections(t *testing.T) {
 		t.Fatalf("Expected 201 for connection, got %d: %s", w.Code, w.Body.String())
 	}
 }
-
-

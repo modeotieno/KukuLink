@@ -9,15 +9,21 @@ import (
 
 	"github.com/modeotieno/kukulink-backend/middleware"
 	"github.com/modeotieno/kukulink-backend/models"
+	"github.com/modeotieno/kukulink-backend/services"
 	"github.com/modeotieno/kukulink-backend/storage"
 )
 
 type AuthHandler struct {
-	Store *storage.Store
+	Store   *storage.Store
+	Gateway services.PaymentGateway
 }
 
 func NewAuthHandler(s *storage.Store) *AuthHandler {
-	return &AuthHandler{Store: s}
+	return NewAuthHandlerWithGateway(s, services.NewMpesaGatewayFromEnv())
+}
+
+func NewAuthHandlerWithGateway(s *storage.Store, gateway services.PaymentGateway) *AuthHandler {
+	return &AuthHandler{Store: s, Gateway: gateway}
 }
 
 // Register creates a new user account
@@ -41,8 +47,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusBadRequest, "Full name is required")
 		return
 	}
-	if req.Email == "" && req.Phone == "" {
-		RespondError(w, http.StatusBadRequest, "Either email or phone number is required")
+	if req.Phone == "" {
+		RespondError(w, http.StatusBadRequest, "Phone number is required for the KES 500 M-Pesa registration payment")
 		return
 	}
 	if len(req.Password) < 6 {
@@ -55,22 +61,33 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		role = models.RoleFarmer
 	}
 
-	hashedPassword := middleware.HashPassword(req.Password)
-
 	userID := fmt.Sprintf("usr_%d", time.Now().UnixNano())
+	if h.Store.HasUserWithEmailOrPhone(req.Email, req.Phone) {
+		RespondError(w, http.StatusConflict, "An account already uses that email or phone number")
+		return
+	}
+
+	stk, err := h.Gateway.InitiateSTKPush(req.Phone, models.RegistrationFeeKES, userID, "KukuLink registration fee")
+	if err != nil {
+		RespondError(w, http.StatusBadGateway, fmt.Sprintf("Could not start the M-Pesa payment: %v", err))
+		return
+	}
+
+	now := time.Now()
 	user := &models.User{
 		ID:           userID,
 		FullName:     req.FullName,
 		Email:        req.Email,
 		Phone:        req.Phone,
-		PasswordHash: hashedPassword,
+		PasswordHash: middleware.HashPassword(req.Password),
 		Role:         role,
 		Region:       req.Region,
 		BusinessName: req.BusinessName,
 		FlockSize:    req.FlockSize,
 		PoultryType:  req.PoultryType,
-		CreatedAt:    time.Now(),
-		UpdatedAt:    time.Now(),
+		Verified:     false,
+		CreatedAt:    now,
+		UpdatedAt:    now,
 	}
 
 	if err := h.Store.CreateUser(user); err != nil {
@@ -78,15 +95,29 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := middleware.GenerateToken(user)
-	if err != nil {
-		RespondError(w, http.StatusInternalServerError, "Failed to issue access token")
+	payment := &models.Payment{
+		ID:                fmt.Sprintf("pay_%d", now.UnixNano()),
+		Reference:         userID,
+		UserID:            userID,
+		Phone:             req.Phone,
+		Amount:            models.RegistrationFeeKES,
+		Currency:          "KES",
+		Purpose:           "registration",
+		Status:            models.PaymentStatusPending,
+		MerchantRequestID: stk.MerchantRequestID,
+		CheckoutRequestID: stk.CheckoutRequestID,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}
+
+	if err := h.Store.CreatePayment(payment); err != nil {
+		RespondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	RespondCreated(w, "Account registered successfully", models.AuthResponse{
-		Token: token,
-		User:  user,
+	RespondCreated(w, "Registration received. Approve the KES 500 M-Pesa prompt on your phone to activate your account.", models.RegistrationResponse{
+		User:    user,
+		Payment: payment,
 	})
 }
 
@@ -117,6 +148,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	if !middleware.CheckPassword(user.PasswordHash, req.Password) {
 		RespondError(w, http.StatusUnauthorized, "Invalid credentials")
+		return
+	}
+	if !user.Verified {
+		RespondError(w, http.StatusForbidden, "Account pending payment. Complete the KES 500 M-Pesa registration fee to activate it.")
 		return
 	}
 

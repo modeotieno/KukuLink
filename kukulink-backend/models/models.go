@@ -12,6 +12,16 @@ const (
 	RoleBuyer    = "buyer"
 )
 
+// RegistrationFeeKES is the one-time fee charged for every KukuLink account.
+const RegistrationFeeKES = 500
+
+// Payment status constants
+const (
+	PaymentStatusPending   = "pending"
+	PaymentStatusCompleted = "completed"
+	PaymentStatusFailed    = "failed"
+)
+
 // User represents a registered member on KukuLink
 type User struct {
 	ID           string    `json:"id"`
@@ -67,6 +77,43 @@ type LoginRequest struct {
 type AuthResponse struct {
 	Token string `json:"token"`
 	User  *User  `json:"user"`
+}
+
+// Payment records the M-Pesa STK Push used to activate a registration
+type Payment struct {
+	ID                 string    `json:"id"`
+	Reference          string    `json:"reference"`
+	UserID             string    `json:"userId"`
+	Phone              string    `json:"phone"`
+	Amount             float64   `json:"amount"`
+	Currency           string    `json:"currency"`
+	Purpose            string    `json:"purpose"`
+	Status             string    `json:"status"`
+	MerchantRequestID  string    `json:"merchantRequestId,omitempty"`
+	CheckoutRequestID  string    `json:"checkoutRequestId,omitempty"`
+	MpesaReceiptNumber string    `json:"mpesaReceiptNumber,omitempty"`
+	ResultCode         string    `json:"resultCode,omitempty"`
+	ResultDesc         string    `json:"resultDesc,omitempty"`
+	CreatedAt          time.Time `json:"createdAt"`
+	UpdatedAt          time.Time `json:"updatedAt"`
+}
+
+// RegistrationResponse is returned when registration and its STK Push are initiated
+type RegistrationResponse struct {
+	User    *User    `json:"user"`
+	Payment *Payment `json:"payment"`
+}
+
+// PaymentStatusResponse is returned while the frontend polls for payment confirmation
+type PaymentStatusResponse struct {
+	Reference          string  `json:"reference"`
+	Status             string  `json:"status"`
+	Amount             float64 `json:"amount"`
+	Currency           string  `json:"currency"`
+	MpesaReceiptNumber string  `json:"mpesaReceiptNumber,omitempty"`
+	ResultDesc         string  `json:"resultDesc,omitempty"`
+	Token              string  `json:"token,omitempty"`
+	User               *User   `json:"user,omitempty"`
 }
 
 // PoultryCategory represents high-level poultry classes

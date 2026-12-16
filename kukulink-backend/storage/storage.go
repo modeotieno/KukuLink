@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -8,7 +9,9 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/modeotieno/kukulink-backend/models"
 )
 
@@ -16,6 +19,7 @@ import (
 type Store struct {
 	mu            sync.RWMutex
 	filePath      string
+	db            *sql.DB
 	Users         map[string]*models.User
 	Categories    []models.PoultryCategory
 	Breeds        map[string]*models.Breed
@@ -26,18 +30,20 @@ type Store struct {
 	Flocks        map[string]*models.Flock
 	DailyLogs     map[string][]models.DailyLog
 	Contacts      map[string]*models.ContactMessage
+	Payments      map[string]*models.Payment
 }
 
 type dataSnapshot struct {
-	Users         []*models.User              `json:"users"`
-	Breeds        []*models.Breed             `json:"breeds"`
-	Products      []*models.Product           `json:"products"`
-	Inquiries     []*models.Inquiry           `json:"inquiries"`
-	BuyerRequests []*models.BuyerRequest      `json:"buyerRequests"`
-	Connections   []*models.ConnectionMessage `json:"connections"`
-	Flocks        []*models.Flock             `json:"flocks"`
+	Users         []*models.User               `json:"users"`
+	Breeds        []*models.Breed              `json:"breeds"`
+	Products      []*models.Product            `json:"products"`
+	Inquiries     []*models.Inquiry            `json:"inquiries"`
+	BuyerRequests []*models.BuyerRequest       `json:"buyerRequests"`
+	Connections   []*models.ConnectionMessage  `json:"connections"`
+	Flocks        []*models.Flock              `json:"flocks"`
 	DailyLogs     map[string][]models.DailyLog `json:"dailyLogs"`
-	Contacts      []*models.ContactMessage    `json:"contacts"`
+	Contacts      []*models.ContactMessage     `json:"contacts"`
+	Payments      []*models.Payment            `json:"payments"`
 }
 
 // NewStore initializes memory cache and loads persisted state from disk
@@ -54,6 +60,7 @@ func NewStore(dataFile string) (*Store, error) {
 		Flocks:        make(map[string]*models.Flock),
 		DailyLogs:     make(map[string][]models.DailyLog),
 		Contacts:      make(map[string]*models.ContactMessage),
+		Payments:      make(map[string]*models.Payment),
 	}
 
 	// Seed default rich data first
@@ -134,6 +141,9 @@ func (s *Store) loadFromFile() error {
 	for _, c := range snap.Contacts {
 		s.Contacts[c.ID] = c
 	}
+	for _, p := range snap.Payments {
+		s.Payments[p.ID] = p
+	}
 
 	return nil
 }
@@ -145,7 +155,7 @@ func (s *Store) Save() error {
 }
 
 func (s *Store) saveToFileLocked() error {
-	if s.filePath == "" {
+	if s.filePath == "" && s.db == nil {
 		return nil
 	}
 
@@ -159,6 +169,7 @@ func (s *Store) saveToFileLocked() error {
 		Flocks:        make([]*models.Flock, 0, len(s.Flocks)),
 		DailyLogs:     s.DailyLogs,
 		Contacts:      make([]*models.ContactMessage, 0, len(s.Contacts)),
+		Payments:      make([]*models.Payment, 0, len(s.Payments)),
 	}
 
 	for _, u := range s.Users {
@@ -185,6 +196,9 @@ func (s *Store) saveToFileLocked() error {
 	for _, c := range s.Contacts {
 		snap.Contacts = append(snap.Contacts, c)
 	}
+	for _, p := range s.Payments {
+		snap.Payments = append(snap.Payments, p)
+	}
 
 	bytes, err := json.MarshalIndent(snap, "", "  ")
 	if err != nil {
@@ -194,6 +208,13 @@ func (s *Store) saveToFileLocked() error {
 	dir := filepath.Dir(s.filePath)
 	if dir != "" && dir != "." {
 		_ = os.MkdirAll(dir, 0755)
+	}
+
+	if s.db != nil {
+		_, err = s.db.Exec(`INSERT INTO kukulink_state (id, data, updated_at)
+			VALUES ('main', $1, NOW())
+			ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`, bytes)
+		return err
 	}
 
 	return os.WriteFile(s.filePath, bytes, 0644)
@@ -213,10 +234,25 @@ func (s *Store) CreateUser(u *models.User) error {
 		}
 	}
 
-	u.Verified = true
 	s.Users[u.ID] = u
 	_ = s.saveToFileLocked()
 	return nil
+}
+
+// HasUserWithEmailOrPhone checks for an existing account before a payment is requested
+func (s *Store) HasUserWithEmailOrPhone(email, phone string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	for _, u := range s.Users {
+		if email != "" && strings.EqualFold(u.Email, email) {
+			return true
+		}
+		if phone != "" && u.Phone == phone {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Store) FindUserByIdentifier(identifier string) (*models.User, bool) {
@@ -274,6 +310,9 @@ func (s *Store) GetDirectory(roleFilter, locationFilter, search string) []models
 	roleLower := strings.ToLower(strings.TrimSpace(roleFilter))
 
 	for _, u := range s.Users {
+		if !u.Verified {
+			continue
+		}
 		uRole := strings.ToLower(u.Role)
 		if roleLower != "" && roleLower != "all" {
 			if roleLower == "seller" || roleLower == "supplier" {
@@ -595,6 +634,108 @@ func (s *Store) GetDailyLogs(flockID string) []models.DailyLog {
 	return s.DailyLogs[flockID]
 }
 
+// Payment operations
+func (s *Store) CreatePayment(p *models.Payment) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, existing := range s.Payments {
+		if existing.Reference == p.Reference && existing.Status == models.PaymentStatusPending {
+			return fmt.Errorf("a pending registration payment already exists for this account")
+		}
+	}
+
+	s.Payments[p.ID] = p
+	_ = s.saveToFileLocked()
+	return nil
+}
+
+func (s *Store) GetPaymentByReference(reference string) (*models.Payment, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	for _, p := range s.Payments {
+		if p.Reference == reference {
+			return p, true
+		}
+	}
+	return nil, false
+}
+
+func (s *Store) GetPaymentByCheckoutRequestID(checkoutRequestID string) (*models.Payment, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	for _, p := range s.Payments {
+		if p.CheckoutRequestID == checkoutRequestID && checkoutRequestID != "" {
+			return p, true
+		}
+	}
+	return nil, false
+}
+
+func (s *Store) UpdatePaymentRequestIDs(id, merchantRequestID, checkoutRequestID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if p, ok := s.Payments[id]; ok {
+		p.MerchantRequestID = merchantRequestID
+		p.CheckoutRequestID = checkoutRequestID
+		p.UpdatedAt = time.Now()
+		_ = s.saveToFileLocked()
+	}
+}
+
+// CompletePayment marks a payment successful and activates the linked user.
+// Returns false when the payment is unknown or was already finalized (idempotent callbacks).
+func (s *Store) CompletePayment(checkoutRequestID, receipt, resultCode, resultDesc string, amount float64) (*models.Payment, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var target *models.Payment
+	for _, p := range s.Payments {
+		if p.CheckoutRequestID == checkoutRequestID && checkoutRequestID != "" {
+			target = p
+			break
+		}
+	}
+	if target == nil || target.Status == models.PaymentStatusCompleted || amount < target.Amount {
+		return target, false
+	}
+
+	target.Status = models.PaymentStatusCompleted
+	target.MpesaReceiptNumber = receipt
+	target.ResultCode = resultCode
+	target.ResultDesc = resultDesc
+	target.UpdatedAt = time.Now()
+
+	if user, ok := s.Users[target.UserID]; ok {
+		user.Verified = true
+		user.UpdatedAt = time.Now()
+	}
+
+	_ = s.saveToFileLocked()
+	return target, true
+}
+
+// FailPayment records a failed/cancelled STK Push without activating the account.
+func (s *Store) FailPayment(checkoutRequestID, resultCode, resultDesc string) *models.Payment {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, p := range s.Payments {
+		if p.CheckoutRequestID == checkoutRequestID && checkoutRequestID != "" {
+			p.Status = models.PaymentStatusFailed
+			p.ResultCode = resultCode
+			p.ResultDesc = resultDesc
+			p.UpdatedAt = time.Now()
+			_ = s.saveToFileLocked()
+			return p
+		}
+	}
+	return nil
+}
+
 // Stats returns high-level system metrics
 func (s *Store) GetStats() map[string]int {
 	s.mu.RLock()
@@ -610,5 +751,100 @@ func (s *Store) GetStats() map[string]int {
 		"connections":   len(s.Connections),
 		"flocks":        len(s.Flocks),
 		"contacts":      len(s.Contacts),
+		"payments":      len(s.Payments),
+	}
+}
+
+// NewPostgresStore initializes the storage engine using PostgreSQL when DATABASE_URL is set.
+func NewPostgresStore(databaseURL string) (*Store, error) {
+	db, err := sql.Open("pgx", databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open PostgreSQL: %w", err)
+	}
+	if err := db.Ping(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("failed to connect to PostgreSQL: %w", err)
+	}
+
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS kukulink_state (
+		id TEXT PRIMARY KEY,
+		data JSONB NOT NULL,
+		updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+	)`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("failed to create PostgreSQL state table: %w", err)
+	}
+
+	s := &Store{
+		filePath:      "",
+		db:            db,
+		Users:         make(map[string]*models.User),
+		Categories:    GetDefaultCategories(),
+		Breeds:        make(map[string]*models.Breed),
+		Products:      make(map[string]*models.Product),
+		Inquiries:     make(map[string]*models.Inquiry),
+		BuyerRequests: make(map[string]*models.BuyerRequest),
+		Connections:   make(map[string]*models.ConnectionMessage),
+		Flocks:        make(map[string]*models.Flock),
+		DailyLogs:     make(map[string][]models.DailyLog),
+		Contacts:      make(map[string]*models.ContactMessage),
+		Payments:      make(map[string]*models.Payment),
+	}
+	s.seedDefaults()
+
+	var data []byte
+	err = db.QueryRow(`SELECT data FROM kukulink_state WHERE id = 'main'`).Scan(&data)
+	if err == sql.ErrNoRows {
+		if err := s.Save(); err != nil {
+			_ = db.Close()
+			return nil, err
+		}
+	} else if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("failed to load PostgreSQL state: %w", err)
+	} else {
+		var snap dataSnapshot
+		if err := json.Unmarshal(data, &snap); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("failed to decode PostgreSQL state: %w", err)
+		}
+		s.loadSnapshot(&snap)
+	}
+
+	return s, nil
+}
+
+func (s *Store) loadSnapshot(snap *dataSnapshot) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range snap.Users {
+		s.Users[u.ID] = u
+	}
+	for _, b := range snap.Breeds {
+		s.Breeds[b.ID] = b
+	}
+	for _, p := range snap.Products {
+		s.Products[p.ID] = p
+	}
+	for _, inq := range snap.Inquiries {
+		s.Inquiries[inq.ID] = inq
+	}
+	for _, req := range snap.BuyerRequests {
+		s.BuyerRequests[req.ID] = req
+	}
+	for _, conn := range snap.Connections {
+		s.Connections[conn.ID] = conn
+	}
+	for _, f := range snap.Flocks {
+		s.Flocks[f.ID] = f
+	}
+	if snap.DailyLogs != nil {
+		s.DailyLogs = snap.DailyLogs
+	}
+	for _, c := range snap.Contacts {
+		s.Contacts[c.ID] = c
+	}
+	for _, p := range snap.Payments {
+		s.Payments[p.ID] = p
 	}
 }

@@ -131,6 +131,21 @@ Open **`http://localhost:5173`** in your browser to interact with the full platf
 
 ---
 
+## ☁️ Deploy to Render
+
+The repository includes a Render Blueprint at [render.yaml](render.yaml). It provisions the Go API, the Vite static site, and PostgreSQL. The API uses PostgreSQL when `DATABASE_URL` is set and uses local JSON storage for development.
+
+1. Push this repository to GitHub or GitLab.
+2. In Render, choose **New → Blueprint**, connect the repository, and apply the `render.yaml` configuration.
+3. Wait for the database, API, and frontend deploys to finish. Open the frontend's `onrender.com` URL; its API base URL is wired to the API service automatically.
+4. Check `https://<your-api-service>.onrender.com/api/health` to verify the API is healthy.
+
+The Blueprint uses Render's free plans for a demo deployment. Free services can sleep or have limited persistence/availability; upgrade the web service and PostgreSQL plans for production. The PostgreSQL free plan may expire, so use a paid database for data you need to keep.
+
+Account registration requires M-Pesa configuration. After deployment, set `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, and `MPESA_CALLBACK_URL` on the API service. Set the callback to `https://<your-api-service>.onrender.com/api/payments/callback`. Keep `MPESA_ENV=sandbox` for testing; use `production` only with live Daraja credentials and a publicly reachable HTTPS callback URL. The Blueprint generates `JWT_SECRET` automatically; do not replace it with a public/default value.
+
+---
+
 ## 📡 API Reference Overview
 
 | Endpoint | Method | Description | Auth Required |

@@ -9,6 +9,7 @@ import (
 
 	"github.com/modeotieno/kukulink-backend/handlers"
 	"github.com/modeotieno/kukulink-backend/middleware"
+	"github.com/modeotieno/kukulink-backend/services"
 	"github.com/modeotieno/kukulink-backend/storage"
 )
 
@@ -23,14 +24,26 @@ func main() {
 		dataPath = "data/kukulink_store.json"
 	}
 
-	// Initialize persistent storage with seed data
-	store, err := storage.NewStore(dataPath)
+	if jwtSecret := os.Getenv("JWT_SECRET"); jwtSecret != "" {
+		middleware.JwtSecret = []byte(jwtSecret)
+	}
+
+	// Use managed PostgreSQL in hosted environments; retain file storage locally.
+	var store *storage.Store
+	var err error
+	if databaseURL := os.Getenv("DATABASE_URL"); databaseURL != "" {
+		store, err = storage.NewPostgresStore(databaseURL)
+	} else {
+		store, err = storage.NewStore(dataPath)
+	}
 	if err != nil {
 		log.Fatalf("Failed to initialize storage: %v", err)
 	}
 
 	// Handlers
-	authHandler := handlers.NewAuthHandler(store)
+	mpesaGateway := services.NewMpesaGatewayFromEnv()
+	authHandler := handlers.NewAuthHandlerWithGateway(store, mpesaGateway)
+	paymentHandler := handlers.NewPaymentHandler(store, mpesaGateway)
 	breedHandler := handlers.NewBreedHandler(store)
 	productHandler := handlers.NewProductHandler(store)
 	inquiryHandler := handlers.NewInquiryHandler(store)
@@ -38,6 +51,10 @@ func main() {
 	flockHandler := handlers.NewFlockHandler(store)
 	contactHandler := handlers.NewContactHandler(store)
 	healthHandler := handlers.NewHealthHandler(store)
+
+	if !mpesaGateway.Configured() {
+		log.Printf("WARNING: M-Pesa is not configured. Set MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_SHORTCODE, MPESA_PASSKEY and MPESA_CALLBACK_URL to accept registrations.")
+	}
 
 	mux := http.NewServeMux()
 
@@ -48,6 +65,11 @@ func main() {
 	mux.HandleFunc("POST /api/auth/register", authHandler.Register)
 	mux.HandleFunc("POST /api/auth/login", authHandler.Login)
 	mux.HandleFunc("GET /api/auth/profile", middleware.AuthRequired(authHandler.GetProfile))
+
+	// M-Pesa registration payments (KES 500 for every account type)
+	mux.HandleFunc("GET /api/payments/status", paymentHandler.Status)
+	mux.HandleFunc("POST /api/payments/callback", paymentHandler.Callback)
+	mux.HandleFunc("POST /api/payments/retry", paymentHandler.Retry)
 
 	// Connect Ecosystem: Directory (Customers, Sellers, Farmers, Producers, Vets) & Demand Board
 	mux.HandleFunc("GET /api/directory", connectHandler.GetDirectory)
@@ -125,4 +147,3 @@ func main() {
 		log.Fatalf("Server stopped: %v", err)
 	}
 }
-
