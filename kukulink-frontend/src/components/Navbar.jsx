@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, X, ArrowUpRight, UserCheck, LogIn } from 'lucide-react';
+import { Menu, X, LogIn, LogOut, UserCheck } from 'lucide-react';
 import CockLogo from './CockLogo';
 
-export default function Navbar({ activePage, onNavigate }) {
+export default function Navbar({ activePage, onNavigate, currentUser, onLogout }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -16,12 +16,12 @@ export default function Navbar({ activePage, onNavigate }) {
 
   const navLinks = [
     { id: 'home', label: 'Home' },
-    { id: 'about', label: 'About Us' },
+    { id: 'connect', label: 'Connect' },
+    { id: 'market', label: 'Market' },
     { id: 'breeds', label: 'Breeds' },
     { id: 'services', label: 'Services' },
-    { id: 'market', label: 'Market' },
+    { id: 'about', label: 'About Us' },
     { id: 'contact', label: 'Contact' },
-    { id: 'register', label: 'Register' },
   ];
 
   const handleLinkClick = (pageId) => {
@@ -59,22 +59,35 @@ export default function Navbar({ activePage, onNavigate }) {
         </nav>
 
         {/* Action Pills */}
-        <div className="nav-actions-ref">
-          <button
-            onClick={() => onNavigate('register', 'signin')}
-            className="action-pill-btn pill-white"
-          >
-            <LogIn size={15} />
-            <span>Sign In</span>
-          </button>
-
-          <button
-            onClick={() => onNavigate('register', 'signup', 'farmer')}
-            className="action-pill-btn pill-solid"
-          >
-            <span>Get Started</span>
-            <ArrowUpRight size={15} />
-          </button>
+        <div className="nav-actions-ref" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {currentUser ? (
+            <>
+              <button
+                onClick={() => onNavigate('register', 'signin')}
+                className={`action-pill-btn pill-white ${activePage === 'register' ? 'active' : ''}`}
+                title="Open Member Account"
+              >
+                <UserCheck size={15} />
+                <span>{currentUser.fullName?.split(' ')[0] || 'Account'}</span>
+              </button>
+              <button
+                onClick={onLogout}
+                className="action-pill-btn"
+                style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.28)' }}
+                title="Sign Out"
+              >
+                <LogOut size={15} />
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => onNavigate('register', 'signin')}
+              className={`action-pill-btn pill-white ${activePage === 'register' ? 'active' : ''}`}
+            >
+              <LogIn size={15} />
+              <span>Sign In</span>
+            </button>
+          )}
         </div>
 
         {/* Mobile Toggle */}
@@ -104,27 +117,40 @@ export default function Navbar({ activePage, onNavigate }) {
           </div>
 
           <div className="mobile-menu-actions-ref">
-            <button
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onNavigate('register', 'signin');
-              }}
-              className="btn btn-secondary"
-              style={{ width: '100%' }}
-            >
-              <LogIn size={16} /> Sign In
-            </button>
-            <button
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onNavigate('register', 'signup', 'farmer');
-              }}
-              className="btn btn-primary"
-              style={{ width: '100%' }}
-            >
-              <UserCheck size={16} /> Create Free Account
-              <ArrowUpRight size={16} />
-            </button>
+            {currentUser ? (
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onNavigate('register', 'signin');
+                  }}
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                >
+                  <UserCheck size={16} /> {currentUser.fullName?.split(' ')[0] || 'My Account'}
+                </button>
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onLogout();
+                  }}
+                  className="btn btn-secondary"
+                >
+                  <LogOut size={16} />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNavigate('register', 'signin');
+                }}
+                className="btn btn-secondary"
+                style={{ width: '100%' }}
+              >
+                <LogIn size={16} /> Sign In
+              </button>
+            )}
           </div>
         </div>
       )}

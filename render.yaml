@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: kukulink-api
+    runtime: go
+    plan: free
+    region: oregon
+    rootDir: kukulink-backend
+    buildCommand: mkdir -p bin && go build -o bin/kukulink .
+    startCommand: ./bin/kukulink
+    healthCheckPath: /api/health
+    envVars:
+      - key: GO_VERSION
+        value: 1.25.0
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kukulink-db
+          property: connectionString
+      - key: MPESA_ENV
+        value: sandbox
+
+  - type: web
+    name: kukulink-frontend
+    runtime: static
+    rootDir: kukulink-frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: VITE_API_BASE_URL
+        fromService:
+          type: web
+          name: kukulink-api
+          property: host
+
+databases:
+  - name: kukulink-db
+    databaseName: kukulink
+    user: kukulink
+    plan: free
+    region: oregon
